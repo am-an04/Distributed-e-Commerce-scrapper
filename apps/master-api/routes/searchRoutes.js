@@ -1,53 +1,42 @@
-const express = require('express');
-const router = express.Router();
+const router = require('express').Router();
 const { initiateSearch, getLatestResults } = require('../services/searchService');
-const jwt = require('jsonwebtoken');
+const { getRedisClient } = require('../../../libs/redis/client');
+const { progress } = require('../../../libs/redis/searchQueue');
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'antigravity_distributed_scraper_jwt_secret_2026';
-
-// Optional auth middleware: allows public searches while populating req.user if token is provided
-const optionalAuth = (req, res, next) => {
+router.post('/search', async (req, res) => {
+    const term = req.body?.productName;
+    if (typeof term !== 'string' || !term.trim() || term.trim().length > 150) {
+        return res.status(400).json({ error: 'Enter a product name between 1 and 150 characters.' });
+    }
     try {
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            const token = authHeader.split(' ')[1];
-            req.user = jwt.verify(token, getJwtSecret());
-        }
-    } catch (_) {}
-    next();
-};
-
-// POST: Trigger distributed scraping for the requested product
-router.post('/search', optionalAuth, async (req, res) => {
-    try {
-        const { productName, searchId: clientSearchId } = req.body;
-        if (!productName || !productName.trim()) {
-            return res.status(400).json({ error: "Product name is required" });
-        }
-
-        // Call the service to push tasks to Redis
-        const searchInfo = await initiateSearch(productName.trim(), clientSearchId);
-        
+        const info = await initiateSearch(term.trim());
         res.status(202).json({
-            message: `Search initiated for ${productName}`,
-            searchId: searchInfo.searchId,
-            active_tasks: typeof searchInfo === 'number' ? searchInfo : searchInfo.count,
-            dispatched_stores: searchInfo.stores || []
+            message: `Search initiated for ${term.trim()}`,
+            searchId: info.searchId,
+            active_tasks: info.count,
+            dispatched_stores: info.stores
         });
     } catch (error) {
-        console.error("Route Error:", error);
-        res.status(500).json({ error: "Internal Server Error" });
+        console.error('Dispatch failed:', error.message);
+        res.status(503).json({ error: 'Search queue unavailable. Please retry.' });
     }
 });
 
-// GET: Retrieve results for the Frontend (requires searchId)
 router.get('/results', async (req, res) => {
+    const { searchId } = req.query;
+    if (typeof searchId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(searchId)) {
+        return res.status(400).json({ error: 'A valid searchId is required.' });
+    }
     try {
-        const { searchId } = req.query;
-        const results = await getLatestResults(searchId);
-        res.status(200).json(results);
+        res.set('Cache-Control', 'no-store');
+        if (req.query.progress !== '1') return res.json(await getLatestResults(searchId));
+        // Read progress first so a final response includes all committed products.
+        const status = await progress(getRedisClient(), searchId);
+        if (!status) return res.status(410).json({ error: 'Search expired. Please search again.' });
+        res.json({ progress: status, products: await getLatestResults(searchId) });
     } catch (error) {
-        res.status(500).json({ error: "Could not retrieve results" });
+        console.error('Results unavailable:', error.message);
+        res.status(503).json({ error: 'Could not retrieve results.' });
     }
 });
 

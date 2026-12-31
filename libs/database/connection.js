@@ -13,7 +13,7 @@ const connectDB = async () => {
             await mongoose.connection.collection('products').dropIndex('url_1');
             console.log('🧹 One-time migration: dropped legacy url_1 index');
         } catch (idxErr) {
-            // IndexNotFound (code 27) is expected once dropped
+            if (![26, 27].includes(idxErr.code)) console.warn('Legacy index check:', idxErr.message);
         }
     } catch (error) {
         console.error(`❌ MongoDB Error: ${error.message}`);

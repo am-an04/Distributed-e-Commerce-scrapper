@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'antigravity_distributed_scraper_jwt_secret_2026';
+const getJwtSecret = require('../jwtSecret');
 
 const authMiddleware = (req, res, next) => {
     try {

@@ -1,6 +1,6 @@
 
 const parsePrice = (priceString) => {
-    if (typeof priceString === 'number') return priceString;
+    if (typeof priceString === 'number') return Number.isFinite(priceString) && priceString > 0 ? Math.round(priceString) : 0;
     if (!priceString) return 0;
 
     // Extract numbers like 499, 1,299 etc.
@@ -14,41 +14,26 @@ const parsePrice = (priceString) => {
 
 const parseRating = (ratingVal) => {
     if (!ratingVal) return null;
-    if (typeof ratingVal === 'number') return ratingVal;
+    if (typeof ratingVal === 'number') return ratingVal >= 0 && ratingVal <= 5 ? ratingVal : null;
     const match = String(ratingVal).match(/\d+(\.\d+)?/);
     if (!match) return null;
     const val = parseFloat(match[0]);
     return val <= 5 ? val : null;
 };
 
-const cleanImageUrl = (url, baseUrl) => {
-    if (!url) return '';
-    let clean = url.trim();
-    if (clean.startsWith('//')) {
-        clean = 'https:' + clean;
-    } else if (clean.startsWith('/') && baseUrl) {
-        try {
-            const base = new URL(baseUrl);
-            clean = `${base.protocol}//${base.host}${clean}`;
-        } catch {
-            // Keep relative if base url parsing fails
-        }
+function webUrl(value, baseUrl) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+        const url = new URL(value.trim(), baseUrl);
+        return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+    } catch {
+        return '';
     }
-    return clean;
-};
+}
 
 const calculateDiscount = (price, originalPrice) => {
     if (!price || !originalPrice || originalPrice <= price) return 0;
     return Math.round(((originalPrice - price) / originalPrice) * 100);
 };
 
-const isValidUrl = (url) => {
-    try {
-        new URL(url);
-        return true;
-    } catch {
-        return false;
-    }
-};
-
-module.exports = { parsePrice, parseRating, cleanImageUrl, calculateDiscount, isValidUrl };
+module.exports = { parsePrice, parseRating, webUrl, calculateDiscount };

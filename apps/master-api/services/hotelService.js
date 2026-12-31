@@ -1,3 +1,5 @@
+const { reserve, positiveCount, stayNights } = require('./bookingUtils');
+const literalSearch = require('../../../libs/utils/literalSearch');
 const Hotel = require('../../../libs/database/Hotel');
 const HotelBooking = require('../../../libs/database/HotelBooking');
 
@@ -5,7 +7,7 @@ const searchHotels = async ({ query, location, amenity, availableOnly, maxPrice 
     let filter = {};
 
     if (location && location.trim()) {
-        const locRegex = new RegExp(location.trim(), 'i');
+        const locRegex = literalSearch(location.trim());
         filter.$or = [
             { city: locRegex },
             { area: locRegex },
@@ -15,7 +17,7 @@ const searchHotels = async ({ query, location, amenity, availableOnly, maxPrice 
     }
 
     if (query && query.trim()) {
-        const qRegex = new RegExp(query.trim(), 'i');
+        const qRegex = literalSearch(query.trim());
         if (filter.$or) {
             filter.$and = [
                 { $or: filter.$or },
@@ -32,7 +34,7 @@ const searchHotels = async ({ query, location, amenity, availableOnly, maxPrice 
     }
 
     if (amenity && amenity !== 'ALL') {
-        filter.amenities = new RegExp(amenity, 'i');
+        filter.amenities = literalSearch(amenity);
     }
 
     if (availableOnly) {
@@ -47,32 +49,18 @@ const searchHotels = async ({ query, location, amenity, availableOnly, maxPrice 
 };
 
 const bookHotelRoom = async ({ userId, hotelId, checkIn, checkOut, guests, rooms }) => {
-    const hotel = await Hotel.findById(hotelId);
-    if (!hotel) throw new Error('Hotel not found');
-
-    const roomCount = rooms || 1;
-    if (hotel.availableRooms < roomCount) {
-        throw new Error(`Sorry, only ${hotel.availableRooms} rooms available for booking.`);
-    }
-
-    // Decrement room count
-    hotel.availableRooms = Math.max(0, hotel.availableRooms - roomCount);
-    await hotel.save();
-
-    const totalPrice = hotel.pricePerNight * roomCount;
-
-    const booking = await HotelBooking.create({
-        userId,
-        hotelId,
-        hotelName: hotel.name,
-        checkIn: checkIn || new Date().toISOString().split('T')[0],
-        checkOut: checkOut || new Date(Date.now() + 86400000).toISOString().split('T')[0],
-        guests: guests || 2,
-        rooms: roomCount,
-        totalPrice
+    const count = positiveCount(rooms ?? 1, 'rooms');
+    const people = positiveCount(guests ?? 2, 'guests');
+    const start = checkIn ?? new Date().toISOString().slice(0, 10);
+    const end = checkOut ?? new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const nights = stayNights(start, end);
+    return reserve(Hotel, hotelId, 'availableRooms', count, async hotel => {
+        const booking = await HotelBooking.create({
+            userId, hotelId, hotelName: hotel.name, checkIn: start, checkOut: end,
+            guests: people, rooms: count, totalPrice: hotel.pricePerNight * count * nights
+        });
+        return { booking, remainingRooms: hotel.availableRooms };
     });
-
-    return { booking, remainingRooms: hotel.availableRooms };
 };
 
 const getUserHotelBookings = async (userId) => {

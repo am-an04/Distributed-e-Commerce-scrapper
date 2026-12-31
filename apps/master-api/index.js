@@ -35,6 +35,7 @@ app.use('/api', searchRoutes);
 // 3. Server Initialization
 const start = async () => {
     try {
+        require('./jwtSecret')();
         await connectDB();
         await connectRedis();
 
@@ -48,4 +49,5 @@ const start = async () => {
     }
 };
 
-start();
+if (require.main === module) start();
+module.exports = app;

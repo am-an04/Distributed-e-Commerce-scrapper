@@ -1,3 +1,4 @@
+const literalSearch = require('../../../libs/utils/literalSearch');
 const Review = require('../../../libs/database/Review');
 
 const getReviews = async ({ type, rating, query }) => {
@@ -12,7 +13,7 @@ const getReviews = async ({ type, rating, query }) => {
     }
 
     if (query && query.trim()) {
-        const qRegex = new RegExp(query.trim(), 'i');
+        const qRegex = literalSearch(query.trim());
         filter.$or = [
             { title: qRegex },
             { comment: qRegex },

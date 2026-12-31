@@ -7,3 +7,9 @@ screenshots/
 debug_*.png
 mongodb_data/
 redis_data/
+
+frontend/
+docs/
+tests/
+.env.*
+**/node_modules/

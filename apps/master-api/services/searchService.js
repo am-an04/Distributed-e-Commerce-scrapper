@@ -1,3 +1,4 @@
+const { enqueue } = require('../../../libs/redis/searchQueue');
 const crypto = require('crypto');
 const { getRedisClient } = require('../../../libs/redis/client');
 const Product = require('../../../libs/database/Product');
@@ -11,20 +12,18 @@ const BEAUTY_KEYWORDS = ['lipstick', 'perfume', 'shampoo', 'cream', 'lotion', 'm
 /**
  * Distributes tasks to workers dynamically based on product query and category hints
  */
-const initiateSearch = async (productName, requestedSearchId) => {
+const initiateSearch = async (productName) => {
     const redisClient = await getRedisClient();
-    const searchId = requestedSearchId || crypto.randomUUID();
-
-    // Set active searchId in Redis
-    await redisClient.set('current_search_id', searchId);
+    const searchId = crypto.randomUUID();
 
     const tasks = [];
-    const queryLower = productName.toLowerCase();
+    const words = productName.toLowerCase().split(/[^a-z0-9-]+/);
+    const matches = k => words.some(word => word === k || word === k + 's' || word.startsWith(k + '-') || word.endsWith('-' + k));
 
-    const isElectronics = ELECTRONICS_KEYWORDS.some(k => queryLower.includes(k));
-    const isFashion = FASHION_KEYWORDS.some(k => queryLower.includes(k));
-    const isSports = SPORTS_KEYWORDS.some(k => queryLower.includes(k));
-    const isBeauty = BEAUTY_KEYWORDS.some(k => queryLower.includes(k));
+    const isElectronics = ELECTRONICS_KEYWORDS.some(matches);
+    const isFashion = FASHION_KEYWORDS.some(matches);
+    const isSports = SPORTS_KEYWORDS.some(matches);
+    const isBeauty = BEAUTY_KEYWORDS.some(matches);
 
     // Determine relevant stores
     for (const [storeKey, cfg] of Object.entries(storeConfigs)) {
@@ -46,25 +45,17 @@ const initiateSearch = async (productName, requestedSearchId) => {
             tasks.push({
                 searchId,
                 name: storeKey,
-                storeDisplayName: cfg.name,
-                url: cfg.searchUrl(productName),
                 query: productName
             });
         }
     }
 
-    console.log(`📤 Pushing ${tasks.length} scraping tasks to Redis for '${productName}' (searchId: ${searchId})...`);
-
-    // Push tasks to Redis scrape_queue
-    for (const task of tasks) {
-        console.log(`  -> Task queued: [${task.name}] ${task.url}`);
-        await redisClient.lPush('scrape_queue', JSON.stringify(task));
-    }
+    await enqueue(redisClient, searchId, tasks);
 
     return {
         searchId,
         count: tasks.length,
-        stores: tasks.map(t => t.storeDisplayName || t.name)
+        stores: tasks.map(t => storeConfigs[t.name].name || t.name)
     };
 };
 
@@ -75,7 +66,7 @@ const getLatestResults = async (searchId) => {
     if (!searchId) {
         return [];
     }
-    return await Product.find({ searchId }).sort({ price: 1 });
+    return await Product.find({ searchId }).sort({ price: 1 }).lean();
 };
 
 module.exports = { initiateSearch, getLatestResults };

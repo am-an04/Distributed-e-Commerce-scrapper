@@ -16,7 +16,6 @@ const CHROMIUM_LOW_MEM_ARGS = [
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-blink-features=AutomationControlled',
-    '--disable-web-security',
     '--renderer-process-limit=1',        // Restricts Chromium to a single renderer process
     '--js-flags=--max-old-space-size=128' // Caps V8 heap inside Chromium
 ];
@@ -33,6 +32,7 @@ async function getBrowser() {
         }
         sharedBrowser = await chromium.launch({
             headless: true,
+            executablePath: process.env.CHROMIUM_PATH || undefined,
             args: CHROMIUM_LOW_MEM_ARGS
         });
         taskCounter = 0;
@@ -85,7 +85,8 @@ async function runScraper(url, storeName, config) {
 
         console.log(` [${storeName}] Opening: ${url}`);
         try {
-            await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+            const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+            if (response && !response.ok()) return null;
         } catch (navErr) {
             console.log(`⚠️ [${storeName}] Navigation warning: ${navErr.message}`);
             const hasContent = await page.evaluate(() => document.body && document.body.innerText.length > 100).catch(() => false);

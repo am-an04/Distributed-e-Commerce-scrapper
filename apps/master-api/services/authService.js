@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../../../libs/database/User');
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'antigravity_distributed_scraper_jwt_secret_2026';
+const getJwtSecret = require('../jwtSecret');
 const JWT_EXPIRES_IN = '7d';
 
 const generateToken = (user) => {

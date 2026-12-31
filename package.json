@@ -5,7 +5,12 @@
     "start": "node scripts/dev-local.js",
     "dev": "docker compose up --scale worker-node=3",
     "build": "docker compose up --build --scale worker-node=3",
-    "down": "docker compose down"
+    "down": "docker compose down",
+    "test": "node --test tests/core.test.js",
+    "api": "node apps/master-api/index.js",
+    "worker": "node apps/worker-node/index.js",
+    "test:browser": "node --test tests/browser.js",
+    "test:integration": "node --test tests/integration.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,3 +1,5 @@
+const { reserve, positiveCount } = require('./bookingUtils');
+const literalSearch = require('../../../libs/utils/literalSearch');
 const Restaurant = require('../../../libs/database/Restaurant');
 const Reservation = require('../../../libs/database/Reservation');
 
@@ -5,7 +7,7 @@ const searchRestaurants = async ({ query, location, cuisine, availableOnly, maxP
     let filter = {};
 
     if (location && location.trim()) {
-        const locRegex = new RegExp(location.trim(), 'i');
+        const locRegex = literalSearch(location.trim());
         filter.$or = [
             { city: locRegex },
             { area: locRegex },
@@ -15,7 +17,7 @@ const searchRestaurants = async ({ query, location, cuisine, availableOnly, maxP
     }
 
     if (query && query.trim()) {
-        const qRegex = new RegExp(query.trim(), 'i');
+        const qRegex = literalSearch(query.trim());
         if (filter.$or) {
             filter.$and = [
                 { $or: filter.$or },
@@ -33,7 +35,7 @@ const searchRestaurants = async ({ query, location, cuisine, availableOnly, maxP
     }
 
     if (cuisine && cuisine !== 'ALL') {
-        filter.cuisine = new RegExp(cuisine, 'i');
+        filter.cuisine = literalSearch(cuisine);
     }
 
     if (availableOnly) {
@@ -48,27 +50,15 @@ const searchRestaurants = async ({ query, location, cuisine, availableOnly, maxP
 };
 
 const createReservation = async ({ userId, restaurantId, date, time, guests }) => {
-    const restaurant = await Restaurant.findById(restaurantId);
-    if (!restaurant) throw new Error('Restaurant not found');
-
-    if (restaurant.availableTables <= 0) {
-        throw new Error('Sorry, no tables available for reservation right now.');
-    }
-
-    // Decrement table count
-    restaurant.availableTables = Math.max(0, restaurant.availableTables - 1);
-    await restaurant.save();
-
-    const reservation = await Reservation.create({
-        userId,
-        restaurantId,
-        restaurantName: restaurant.name,
-        date: date || new Date().toISOString().split('T')[0],
-        time: time || '08:00 PM',
-        guests: guests || 2
+    const people = positiveCount(guests ?? 2, 'guests');
+    return reserve(Restaurant, restaurantId, 'availableTables', 1, async restaurant => {
+        const reservation = await Reservation.create({
+            userId, restaurantId, restaurantName: restaurant.name,
+            date: date || new Date().toISOString().slice(0, 10),
+            time: time || '08:00 PM', guests: people
+        });
+        return { reservation, remainingTables: restaurant.availableTables };
     });
-
-    return { reservation, remainingTables: restaurant.availableTables };
 };
 
 const getUserReservations = async (userId) => {

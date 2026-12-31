@@ -1,3 +1,4 @@
+require('dotenv').config();
 const { spawn } = require('child_process');
 const net = require('net');
 
@@ -23,7 +24,7 @@ async function start() {
     console.log("🚀 Distributed E-Commerce Scraper Suite Initializing");
     console.log("==================================================");
 
-    const isRedisOpen = await checkPort(6379);
+    const isRedisOpen = process.env.REDIS_URL || await checkPort(6379);
     if (!isRedisOpen) {
         if (RedisMemoryServer) {
             console.log("📡 Starting local Redis Memory Server on port 6379...");
@@ -43,11 +44,11 @@ async function start() {
             console.log("ℹ️ Or ensure a Redis service is running at 127.0.0.1:6379");
         }
     } else {
-        console.log("✅ Existing Redis service detected on port 6379.");
+        console.log("✅ Redis configured.");
     }
 
     let mongoProcess = null;
-    const isMongoOpen = await checkPort(27017);
+    const isMongoOpen = process.env.MONGO_URI || await checkPort(27017);
     if (!isMongoOpen) {
         console.log("📡 Checking for local MongoDB service on port 27017...");
         const fs = require('fs');
@@ -67,8 +68,7 @@ async function start() {
         try {
             console.log(`📦 Launching local MongoDB server using ${dataDir}...`);
             mongoProcess = spawn(mongodBin, ['--dbpath', dataDir, '--port', '27017'], {
-                stdio: 'ignore',
-                shell: true
+                stdio: 'ignore'
             });
             mongoProcess.on('error', (err) => {
                 console.log("⚠️ Could not spawn mongod:", err.message);
@@ -90,25 +90,25 @@ async function start() {
             console.log("⚠️ MongoDB is not accessible at 127.0.0.1:27017. Please start MongoDB for authentication & database features.");
         }
     } else {
-        console.log("✅ Existing MongoDB service detected on port 27017.");
+        console.log("✅ MongoDB configured.");
     }
 
     const env = { 
         ...process.env, 
         MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/scraper_db', 
         REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
-        JWT_SECRET: process.env.JWT_SECRET || 'antigravity_secret_key_2026'
+        JWT_SECRET: process.env.JWT_SECRET || require('node:crypto').randomBytes(32).toString('hex')
     };
 
-    console.log("⚡ Launching Master API (Port 3000)...");
-    const master = spawn('node', ['apps/master-api/index.js'], { env, stdio: 'inherit', shell: true });
+    console.log('Launching Master API on port', env.PORT || 3000);
+    const master = spawn(process.execPath, ['apps/master-api/index.js'], { env, stdio: 'inherit' });
 
     console.log("🔍 Checking Playwright browser binaries...");
     try {
         const { chromium } = require('playwright');
         const fs = require('fs');
         const execPath = chromium.executablePath();
-        if (!fs.existsSync(execPath)) {
+        if (!fs.existsSync(process.env.CHROMIUM_PATH || execPath)) {
             console.log("📥 Downloading Playwright Chromium browser for workers...");
             const { execSync } = require('child_process');
             execSync('npx playwright install chromium', { stdio: 'inherit' });
@@ -118,15 +118,16 @@ async function start() {
         console.log("⚠️ Playwright check note:", e.message);
     }
 
-    console.log("🤖 Spawning 3 Distributed Worker Nodes...");
+    const workerCount = Math.max(1, Math.min(8, parseInt(process.env.WORKER_COUNT, 10) || 3));
+    console.log('Starting workers:', workerCount);
     const workers = [];
-    for (let i = 1; i <= 3; i++) {
-        const w = spawn('node', ['apps/worker-node/index.js'], { env, stdio: 'inherit', shell: true });
+    for (let i = 1; i <= workerCount; i++) {
+        const w = spawn(process.execPath, ['apps/worker-node/index.js'], { env: { ...env, LOCAL_WORKER: '1', JWT_SECRET: '' }, stdio: 'inherit' });
         workers.push(w);
     }
 
     console.log("🎨 Launching Frontend Dashboard (Vite)...");
-    const frontend = spawn('npx', ['vite'], { cwd: './frontend', stdio: 'inherit', shell: true });
+    const frontend = spawn(process.execPath, ['node_modules/vite/bin/vite.js'], { cwd: './frontend', env: { ...process.env, VITE_API_URL: process.env.VITE_API_URL || 'http://localhost:' + (env.PORT || 3000) }, stdio: 'inherit' });
 
     const cleanup = () => {
         console.log("\n🛑 Shutting down all processes...");
