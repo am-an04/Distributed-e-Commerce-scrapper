@@ -146,3 +146,11 @@ main.wrap{padding:26px 0 70px}
   .actions{gap:10px}
   .buy .primary svg{display:none}
 }
+
+.photo-loading{position:absolute;inset:17%;border-radius:12px;background:linear-gradient(110deg,#f0eff6 30%,#fafafe 50%,#f0eff6 70%);background-size:220% 100%;animation:photo-appear 1.4s linear infinite}
+@keyframes photo-appear{to{background-position:-220% 0}}
+@media(prefers-reduced-motion:reduce){.photo-loading{animation:none}}
+.missing-photo{display:grid;justify-items:center;text-align:center;gap:6px;color:var(--muted);font-size:12px}
+.w-20 .missing-photo span,.w-16 .missing-photo span{display:none}
+.progress{flex-wrap:wrap}
+.progress span{white-space:nowrap}

@@ -8,6 +8,7 @@ const WishlistItemSchema = new mongoose.Schema({
     discount: Number,
     rating: Number,
     image: String,
+    imageAlternates: [String],
     store: String,
     url: String,
     savedAt: { type: Date, default: Date.now }
@@ -20,6 +21,7 @@ const CartItemSchema = new mongoose.Schema({
     discount: Number,
     rating: Number,
     image: String,
+    imageAlternates: [String],
     store: String,
     url: String,
     quantity: { type: Number, default: 1 },

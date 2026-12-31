@@ -68,6 +68,10 @@ test('overlapping searches finish independently and count a failed store once', 
     searchKeys.push(...jobs.map(job => 'search:' + job.searchId));
     assert.notEqual(jobs[0].searchId, jobs[1].searchId);
     assert.ok(!jobs[0].dispatched_stores.includes('Myntra'));
+    const pending = await (await fetch(base + '/results?searchId=' + jobs[0].searchId + '&progress=1&since=0')).json();
+    assert.equal(pending.progress.completed, 0);
+    assert.equal(pending.products, undefined);
+    assert.equal(jobs[0].dispatched_stores[0], 'Flipkart');
     worker = fork(require.resolve('./fixture-worker'), [], {
         env: { ...process.env, LOCAL_WORKER: '1' }, stdio: 'ignore'
     });

@@ -6,6 +6,7 @@ const PriceAlertSchema = new mongoose.Schema({
     url: { type: String, required: true },
     store: { type: String, required: true },
     image: { type: String },
+    imageAlternates: [String],
     previousPrice: { type: Number, required: true },
     currentPrice: { type: Number, required: true },
     dropAmount: { type: Number, required: true },

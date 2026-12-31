@@ -6,7 +6,7 @@ const Product = require('../../libs/database/Product');
 const { parsePrice, parseRating, webUrl, calculateDiscount } = require('../../libs/utils/parser');
 const storeConfigs = require('./scrapers/siteConfigs');
 
-const { finishStore, key } = require('../../libs/redis/searchQueue');
+const { finishStore, key, queueName } = require('../../libs/redis/searchQueue');
 
 const http = require('http');
 
@@ -44,6 +44,40 @@ const shutdown = async () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+// Reuse only successful results for a short time, never share search IDs.
+const recent = new Map();
+const cacheMs = 120000;
+
+async function collect(store, config, query) {
+    const url = config.searchUrl(query);
+    const hit = recent.get(url);
+    if (hit && hit.expires > Date.now()) return hit.rows;
+    const data = await runScraper(url, store, config);
+    if (!Array.isArray(data)) return null;
+    const rows = new Map();
+    for (const item of data) {
+        if (!item?.title || item.title === 'N/A') continue;
+        const price = parsePrice(item.price);
+        const original = parsePrice(item.originalPrice);
+        const productUrl = webUrl(item.url, url);
+        if (!price || !productUrl) continue;
+        rows.set(productUrl, {
+            title: item.title, price, url: productUrl, store: config.name || store,
+            originalPrice: original > price ? original : null,
+            discount: calculateDiscount(price, original),
+            rating: parseRating(item.rating), image: webUrl(item.image, url),
+            imageAlternates: (item.imageAlternates || []).map(src => webUrl(src, url)).filter(Boolean),
+            lastScraped: new Date()
+        });
+    }
+    const products = [...rows.values()];
+    if (products.length) {
+        if (recent.size >= 64) recent.delete(recent.keys().next().value);
+        recent.set(url, { rows: products, expires: Date.now() + cacheMs });
+    }
+    return products;
+}
+
 async function start() {
     await connectDB();
     const redis = await connectRedis();
@@ -52,7 +86,7 @@ async function start() {
 
     while (true) {
         try {
-            const taskData = await redis.brPop('scrape_queue', 0);
+            const taskData = await redis.brPop(queueName, 0);
 
             if (!taskData) continue;
 
@@ -62,41 +96,20 @@ async function start() {
             const store = name;
             const config = storeConfigs[store];
             let success = false;
+            const started = Date.now();
             try {
-                const url = config.searchUrl(query);
-                const data = await runScraper(url, store, config);
-                if (!Array.isArray(data)) continue;
-                for (const item of data) {
-                    if (item && item.title !== "N/A" && item.title) {
-                        const numericPrice = parsePrice(item.price);
-                        const numericOrigPrice = parsePrice(item.originalPrice);
-                        const numericRating = parseRating(item.rating);
-                        const imageUrl = webUrl(item.image, url);
-                        const discountPct = calculateDiscount(numericPrice, numericOrigPrice);
-
-                        const productUrl = webUrl(item.url, url);
-                        if (numericPrice > 0 && productUrl) {
-                            await Product.findOneAndUpdate(
-                                { url: productUrl, searchId },
-                                {
-                                    searchId,
-                                    title: item.title,
-                                    price: numericPrice,
-                                    originalPrice: numericOrigPrice > numericPrice ? numericOrigPrice : null,
-                                    discount: discountPct,
-                                    rating: numericRating,
-                                    image: imageUrl,
-                                    store: config.name || store,
-                                    url: productUrl,
-                                    lastScraped: new Date()
-                                },
-                                { upsert: true }
-                            );
-
-                            console.log(`✅ [${store}] Saved: ${item.title} - ₹${numericPrice}`);
+                const rows = await collect(store, config, query);
+                if (!rows) continue;
+                if (rows.length) {
+                    await Product.bulkWrite(rows.map(row => ({
+                        updateOne: {
+                            filter: { url: row.url, searchId },
+                            update: { $set: { ...row, searchId } },
+                            upsert: true
                         }
-                    }
+                    })), { ordered: false });
                 }
+                console.log(`[${store}] ${rows.length} products, ${rows.filter(row => row.image).length} photos in ${Date.now() - started}ms`);
                 success = true;
             } finally {
                 await finishStore(redis, searchId, store, success);

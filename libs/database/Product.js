@@ -8,6 +8,7 @@ const ProductSchema = new mongoose.Schema({
     discount: Number,
     rating: Number,
     image: String,
+    imageAlternates: [String],
     store: String,
     url: { type: String },
     description: String,

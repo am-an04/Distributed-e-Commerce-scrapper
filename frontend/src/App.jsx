@@ -124,18 +124,32 @@ function App() {
       if (signal.aborted) return;
       setActiveTasks(data.active_tasks);
       setDispatchedStores(data.dispatched_stores);
-      const deadline = AbortSignal.timeout(120000);
+      let idle = AbortSignal.timeout(90000);
       let failures = 0;
-      while (!deadline.aborted) {
-        await new Promise(resolve => setTimeout(resolve, 2500));
+      let completedBefore = -1;
+      let unchanged = 0;
+      let deals = [];
+      while (!idle.aborted) {
+        const delay = Math.min(4000, 1000 + 500 * unchanged);
+        await new Promise(resolve => setTimeout(resolve, delay));
         if (signal.aborted) return;
         try {
           const response = await axios.get(`${API_BASE_URL}/api/results`, {
-            params: { searchId: data.searchId, progress: 1 }, signal, timeout: 10000
+            params: { searchId: data.searchId, progress: 1, since: completedBefore }, signal, timeout: 10000
           });
           if (signal.aborted) return;
-          const { products: deals, progress: { completed, total, failed } } = response.data;
-          setProducts(deals);
+          const { products: incoming, progress: { completed, total, failed } } = response.data;
+          if (completed !== completedBefore) {
+            idle = AbortSignal.timeout(90000);
+            completedBefore = completed;
+            unchanged = 0;
+          } else {
+            unchanged++;
+          }
+          if (Array.isArray(incoming)) {
+            deals = incoming;
+            setProducts(deals);
+          }
           setActiveTasks(total - completed);
           failures = 0;
           const summary = `${completed}/${total} stores finished · ${deals.length} deals` +
@@ -150,7 +164,9 @@ function App() {
           setStatus('Connection interrupted. Retrying…');
         }
       }
-      setStatus('Search timed out. Results may be incomplete. Please retry.');
+      setStatus(deals.length
+        ? `Showing ${deals.length} deals. Some stores stopped responding.`
+        : 'No store progress for 90 seconds. Please try again.');
     } catch (error) {
       if (!signal.aborted) setStatus(error.response?.data?.error || 'Search unavailable. Please retry.');
     } finally {

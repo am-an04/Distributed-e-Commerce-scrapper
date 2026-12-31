@@ -21,6 +21,7 @@ const addToWishlist = async (userId, item) => {
             discount: item.discount || 0,
             rating: item.rating || null,
             image: item.image || '',
+            imageAlternates: Array.isArray(item.imageAlternates) ? item.imageAlternates.slice(0, 2) : [],
             store: item.store,
             url: item.url,
             savedAt: new Date()
@@ -62,6 +63,7 @@ const addToCart = async (userId, item) => {
             discount: item.discount || 0,
             rating: item.rating || null,
             image: item.image || '',
+            imageAlternates: Array.isArray(item.imageAlternates) ? item.imageAlternates.slice(0, 2) : [],
             store: item.store,
             url: item.url,
             quantity: 1,

@@ -75,7 +75,7 @@ Copy the generated value into JWT_SECRET in the root .env file. Preserve an exis
 npm start
 ```
 
-Open the Vite URL printed in the terminal, normally http://localhost:5173. The API defaults to http://localhost:3000. The local launcher generates a temporary secret when JWT_SECRET is blank, which invalidates sessions after restart. Direct API startup requires a secret of at least 32 characters.
+Open the Vite URL printed in the terminal, normally http://localhost:5173. The API defaults to http://localhost:3000. The local launcher uses a separate Redis queue prefixed with `local:` to avoid taking deployed searches. The local launcher generates a temporary secret when JWT_SECRET is blank, which invalidates sessions after restart. Direct API startup requires a secret of at least 32 characters.
 
 ## Docker and deployment
 
@@ -89,7 +89,7 @@ Deploy the worker, API and frontend together. The queue format changed. Drain ol
 
 - POST /api/search accepts a productName string of 1–150 characters and returns a server-generated searchId.
 - GET /api/results?searchId=ID returns a price-sorted array. Add &progress=1 for products and counts of total, completed and failed stores. Completed includes failures. Status expires after one hour.
-- The dashboard stops polling after roughly two minutes and retains partial results. A worker crash after removing a task from Redis can leave that search incomplete. There is no automatic requeue. External stores may change their markup or deny access.
+- Polling continues while stores finish. After 90 seconds without progress, the dashboard keeps any results already shown. Each worker can reuse successful product listings for two minutes. Confirm prices on the store page. A worker crash after removing a task from Redis can leave that search incomplete. There is no automatic requeue. External stores may change their markup or deny access.
 - Inventory updates are conditional. A failed booking insert triggers an attempt to restore inventory. A process crash between writes may require reconciliation.
 
 Run `npm test` for unit tests and `npm run test:browser` for local HTML extraction with Chromium. Run `npm --prefix frontend run lint` and `npm --prefix frontend run build` to check the frontend.

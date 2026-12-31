@@ -33,6 +33,7 @@ const checkAndGeneratePriceAlerts = async (userId, cartItems = [], wishlistItems
                     url: item.url,
                     store: item.store || 'Online Store',
                     image: item.image || '',
+                    imageAlternates: Array.isArray(item.imageAlternates) ? item.imageAlternates.slice(0, 2) : [],
                     previousPrice: origPrice,
                     currentPrice: item.price,
                     dropAmount,

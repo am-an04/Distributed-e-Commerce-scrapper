@@ -94,7 +94,8 @@ async function start() {
     }
 
     const env = { 
-        ...process.env, 
+        ...process.env,
+        LOCAL_QUEUE_PREFIX: 'local:',
         MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/scraper_db', 
         REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
         JWT_SECRET: process.env.JWT_SECRET || require('node:crypto').randomBytes(32).toString('hex')

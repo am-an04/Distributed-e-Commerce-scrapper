@@ -1,3 +1,4 @@
+import ProductImage from './ProductImage';
 import React from 'react';
 import { X, Bell, TrendingDown, ExternalLink, ShoppingCart, Heart, Search, CheckCircle2, ArrowRight } from 'lucide-react';
 
@@ -56,12 +57,8 @@ function PriceDropNotificationDrawer({ isOpen, onClose, alerts, onMarkAllRead })
                   }`}
                 >
                   {/* Thumbnail */}
-                  <div className="w-16 h-16 bg-white rounded-xl overflow-hidden flex items-center justify-center shrink-0 border border-slate-200 p-1">
-                    {alert.image ? (
-                      <img src={alert.image} alt={alert.title} className="max-h-full max-w-full object-contain" />
-                    ) : (
-                      <TrendingDown size={24} className="text-violet-700" />
-                    )}
+                  <div className="w-16 h-16 relative bg-white rounded-xl overflow-hidden flex items-center justify-center shrink-0 border border-slate-200 p-1">
+                    <ProductImage product={alert}/>
                   </div>
 
                   {/* Body Info */}

@@ -50,6 +50,9 @@ const initiateSearch = async (productName) => {
         }
     }
 
+    // Return productive stores first on a single low-memory worker.
+    const first = ['flipkart', 'croma'];
+    tasks.sort((a,b) => Number(first.includes(b.name)) - Number(first.includes(a.name)));
     await enqueue(redisClient, searchId, tasks);
 
     return {

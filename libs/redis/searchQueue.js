@@ -1,4 +1,6 @@
-const key = id => `search:${id}`;
+const prefix = process.env.LOCAL_QUEUE_PREFIX || '';
+const queueName = prefix + 'scrape_queue';
+const key = id => `${prefix}search:${id}`;
 const lifetime = 3600;
 
 async function enqueue(redis, id, tasks) {
@@ -6,7 +8,7 @@ async function enqueue(redis, id, tasks) {
     await redis.multi()
         .hSet(key(id), { total: String(tasks.length) })
         .expire(key(id), lifetime)
-        .lPush('scrape_queue', tasks.map(task => JSON.stringify(task)))
+        .lPush(queueName, tasks.map(task => JSON.stringify(task)))
         .exec();
 }
 
@@ -29,4 +31,4 @@ async function progress(redis, id) {
     };
 }
 
-module.exports = { enqueue, finishStore, progress, key };
+module.exports = { enqueue, finishStore, progress, key, queueName };

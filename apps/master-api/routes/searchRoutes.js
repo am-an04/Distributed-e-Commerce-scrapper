@@ -33,6 +33,10 @@ router.get('/results', async (req, res) => {
         // Read progress first so a final response includes all committed products.
         const status = await progress(getRedisClient(), searchId);
         if (!status) return res.status(410).json({ error: 'Search expired. Please search again.' });
+        // The worker commits a batch before marking its store complete.
+        if (status.completed < status.total && req.query.since === String(status.completed)) {
+            return res.json({ progress: status });
+        }
         res.json({ progress: status, products: await getLatestResults(searchId) });
     } catch (error) {
         console.error('Results unavailable:', error.message);

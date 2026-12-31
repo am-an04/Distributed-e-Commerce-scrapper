@@ -1,3 +1,4 @@
+import ProductImage from './ProductImage';
 import React from 'react';
 import { X, Heart, ExternalLink, Trash2, ShoppingBag } from 'lucide-react';
 
@@ -36,12 +37,8 @@ function WishlistDrawer({ isOpen, onClose, wishlist, onRemoveFromWishlist, onAdd
                   key={idx} 
                   className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex gap-4 hover:border-slate-200 transition-all"
                 >
-                  <div className="w-20 h-20 bg-white rounded-xl overflow-hidden flex items-center justify-center shrink-0 border border-slate-200 p-1">
-                    {item.image ? (
-                      <img src={item.image} alt={item.title} className="max-h-full max-w-full object-contain" />
-                    ) : (
-                      <ShoppingBag size={24} className="text-slate-700" />
-                    )}
+                  <div className="w-20 h-20 relative bg-white rounded-xl overflow-hidden flex items-center justify-center shrink-0 border border-slate-200 p-1">
+                    <ProductImage product={item}/>
                   </div>
 
                   <div className="flex-1 min-w-0 flex flex-col justify-between">

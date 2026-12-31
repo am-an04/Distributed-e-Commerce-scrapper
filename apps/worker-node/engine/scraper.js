@@ -80,33 +80,36 @@ async function runScraper(url, storeName, config) {
         });
 
         page = await context.newPage();
-        page.setDefaultNavigationTimeout(25000);
-        page.setDefaultTimeout(15000);
-
-        console.log(` [${storeName}] Opening: ${url}`);
-        try {
-            const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
-            if (response && !response.ok()) return null;
-        } catch (navErr) {
-            console.log(`⚠️ [${storeName}] Navigation warning: ${navErr.message}`);
-            const hasContent = await page.evaluate(() => document.body && document.body.innerText.length > 100).catch(() => false);
-            if (!hasContent) {
-                return null;
-            }
-        }
-
-        // Scroll slightly for lazy DOM rendering without heavy delays
-        try {
-            await page.evaluate(() => window.scrollBy(0, 800));
-        } catch (_) {}
-
-        // Small bounded wait for DOM settlement
-        try {
-            await page.waitForTimeout(1000);
-        } catch (_) {}
-
-        const { container, title, price, originalPrice, rating, image } = config || {};
+        const { container, title, price, originalPrice, rating, image } = config;
         const serializableConfig = { container, title, price, originalPrice, rating, image };
+        // Wait for product data, not analytics, ads or other deferred scripts.
+        const budget = ['flipkart', 'croma'].includes(storeName) ? 27000 : 12000;
+        const started = Date.now();
+        const response = await page.goto(url, { waitUntil: 'commit', timeout: budget });
+        if (response && !response.ok()) {
+            console.warn(`[${storeName}] HTTP ${response.status()}`);
+            return null;
+        }
+        const remaining = Math.max(500, budget - (Date.now() - started));
+        try {
+            const ready = await page.waitForFunction(({ container, price }) => {
+                if (document.body && window.scrollY === 0 && document.body.scrollHeight > innerHeight) {
+                    window.scrollBy(0, 500);
+                }
+                const prices = price.join(',');
+                for (const el of document.querySelectorAll(container.join(','))) {
+                    if (/\d/.test(el.querySelector(prices)?.textContent || '')) return true;
+                }
+                return Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
+                    .some(node => /"Product"/.test(node.textContent) && /"offers"/.test(node.textContent));
+            }, { container, price }, { timeout: remaining, polling: 250 });
+            await ready.dispose();
+            // Allow the rest of a rendered row and its lazy image attributes to arrive.
+            await page.waitForTimeout(400);
+        } catch (error) {
+            if (error.name !== 'TimeoutError') throw error;
+            console.warn(`[${storeName}] No product signal within ${budget}ms, checking available markup`);
+        }
 
         const result = await page.evaluate((cfg) => {
             const products = [];
@@ -193,24 +196,33 @@ async function runScraper(url, storeName, config) {
                             }
                         }
 
-                        // Image
-                        let imageUrl = "";
-                        for (const s of imageSelectors) {
-                            const found = el.querySelector(s);
-                            if (found) {
-                                imageUrl = found.getAttribute('src') ||
-                                           found.getAttribute('data-src') ||
-                                           found.getAttribute('data-lazy-src') ||
-                                           found.getAttribute('data-original') || "";
-                                if (imageUrl) break;
+                        // Some stores put a tracking pixel in src and the image in data-src.
+                        const images = new Set();
+                        const addImage = value => {
+                            if (!value || /^(data|blob|javascript):|placeholder|transparent\.gif|spacer\.gif/i.test(value)) return;
+                            try {
+                                const url = new URL(value, document.baseURI);
+                                if (['https:', 'http:'].includes(url.protocol) && url.href.length <= 2048) images.add(url.href);
+                            } catch { /* Ignore malformed retailer URLs. */ }
+                        };
+                        const nodes = new Set(imageSelectors.map(selector => el.querySelector(selector)));
+                        nodes.add(el.querySelector('img'));
+                        for (const node of nodes) {
+                            if (!node) continue;
+                            for (const attr of ['data-src','data-lazy-src','data-original','data-image']) {
+                                addImage(node.getAttribute(attr));
                             }
-                        }
-                        if (!imageUrl) {
-                            const anyImg = el.querySelector('img');
-                            if (anyImg) {
-                                imageUrl = anyImg.getAttribute('src') || anyImg.getAttribute('data-src') || "";
+                            for (const source of [node, ...(node.closest('picture')?.querySelectorAll('source') || [])]) {
+                                const srcset = source.getAttribute('data-srcset') || source.getAttribute('srcset');
+                                if (!srcset || srcset.startsWith('data:')) continue;
+                                const sizes = srcset.split(/,\s*(?=https?:|\/)|,\s+/).map(v => v.trim().split(/\s+/));
+                                sizes.sort((a,b) => Math.abs(parseInt(a[1]) - 480) - Math.abs(parseInt(b[1]) - 480));
+                                sizes.forEach(([url]) => addImage(url));
                             }
+                            addImage(node.currentSrc);
+                            addImage(node.getAttribute('src'));
                         }
+                        const [imageUrl = '', ...alternates] = images;
 
                         // Link URL
                         let linkUrl = window.location.href;
@@ -226,6 +238,7 @@ async function runScraper(url, storeName, config) {
                                 originalPrice: origPriceText,
                                 rating: ratingText,
                                 image: imageUrl,
+                                imageAlternates: alternates.slice(0, 2),
                                 url: linkUrl
                             });
                         }
@@ -286,9 +299,6 @@ async function runScraper(url, storeName, config) {
         }
         return null;
     } finally {
-        if (page) {
-            try { await page.close(); } catch (_) {}
-        }
         if (context) {
             try { await context.close(); } catch (_) {}
         }

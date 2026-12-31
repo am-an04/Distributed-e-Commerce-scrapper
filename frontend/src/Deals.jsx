@@ -1,22 +1,15 @@
-import { Heart, ShoppingCart, ExternalLink, Star, ImageOff } from 'lucide-react';
-import { useState } from 'react';
+import { Heart, ShoppingCart, ExternalLink, Star } from 'lucide-react';
+import ProductImage from './ProductImage';
 
 const money = amount => amount.toLocaleString('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:0});
 
-function ProductImage({product}) {
-  const [broken, setBroken] = useState(false);
-  return product.image && !broken
-    ? <img loading="lazy" src={product.image} alt={product.title} onError={() => setBroken(true)} />
-    : <ImageOff size={32} color="#8590a5" aria-label="No product image"/>;
-}
-
 export default function Deals({items, saved, toggle, add, lowest}) {
   return <div className="catalog">
-    {items.map(item => {
+    {items.map((item, index) => {
       const liked = saved.some(entry => entry.url === item.url);
       return <article className="deal" key={item.url}>
         <div className="visual">
-          <ProductImage product={item}/>
+          <ProductImage product={item} eager={index < 4}/>
           {lowest === item.price && <small>Lowest price</small>}
           <button aria-label={liked ? 'Remove from wishlist' : 'Save to wishlist'} aria-pressed={liked} onClick={() => toggle(item)}>
             <Heart size={19} fill={liked ? 'currentColor' : 'none'}/>
