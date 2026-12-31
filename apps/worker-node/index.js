@@ -4,6 +4,7 @@ const { connectRedis } = require('../../libs/redis/client');
 const runScraper = require('./engine/scraper');
 const Product = require('../../libs/database/Product');
 const { parsePrice, parseRating, webUrl, calculateDiscount } = require('../../libs/utils/parser');
+const { isPhoneSearch, matchesPhone } = require('../../libs/utils/phoneSearch');
 const storeConfigs = require('./scrapers/siteConfigs');
 
 const { finishStore, key, queueName } = require('../../libs/redis/searchQueue');
@@ -52,11 +53,15 @@ async function collect(store, config, query) {
     const url = config.searchUrl(query);
     const hit = recent.get(url);
     if (hit && hit.expires > Date.now()) return hit.rows;
-    const data = await runScraper(url, store, config);
+    const phonesOnly = isPhoneSearch(query);
+    // Look beyond the first row when sponsored accessories occupy early slots.
+    const data = await runScraper(url, store, config, phonesOnly ? 24 : 8);
     if (!Array.isArray(data)) return null;
     const rows = new Map();
     for (const item of data) {
+        if (rows.size >= 8) break;
         if (!item?.title || item.title === 'N/A') continue;
+        if (phonesOnly && !matchesPhone(query, item.title)) continue;
         const price = parsePrice(item.price);
         const original = parsePrice(item.originalPrice);
         const productUrl = webUrl(item.url, url);

@@ -59,7 +59,7 @@ test('reject malformed searches and missing IDs', async () => {
 });
 
 test('overlapping searches finish independently and count a failed store once', async () => {
-    const terms = ['laptop', 'shoes'];
+    const terms = ['laptop', 'shoes', 'phone', 'phone case'];
     const jobs = await Promise.all(terms.map(async productName => {
         const res = await post('/search', { productName, searchId: 'shared' });
         assert.equal(res.status, 202);
@@ -80,13 +80,23 @@ test('overlapping searches finish independently and count a failed store once', 
         let data;
         for (let attempt = 0; attempt < 100; attempt++) {
             data = await (await fetch(url + '&progress=1')).json();
+            if (terms[i] === 'phone') {
+                assert.ok(data.products.every(item => item.title === 'Samsung Galaxy S24 5G'));
+            }
             if (data.progress.completed === job.active_tasks) break;
             await new Promise(resolve => setTimeout(resolve, 100));
         }
         assert.deepEqual(data.progress, { total: job.active_tasks, completed: job.active_tasks, failed: 1 });
         assert.ok(data.products.length > 0);
-        assert.ok(data.products.every(item => item.searchId === job.searchId && item.title.includes(terms[i])));
-        assert.equal(data.products[0].price, 500);
+        assert.ok(data.products.every(item => item.searchId === job.searchId));
+        if (terms[i] === 'phone') {
+            assert.equal(data.products[0].price, 45000);
+        } else if (terms[i] === 'phone case') {
+            assert.ok(data.products.every(item => item.title === 'iPhone 15 case'));
+        } else {
+            assert.ok(data.products.every(item => item.title.includes(terms[i])));
+            assert.equal(data.products[0].price, 500);
+        }
         assert.ok(Array.isArray(await (await fetch(url)).json()));
         await finishStore(redis, job.searchId, 'amazon', true);
         assert.deepEqual(await progress(redis, job.searchId), data.progress);

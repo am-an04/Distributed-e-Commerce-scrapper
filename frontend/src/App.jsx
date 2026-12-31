@@ -23,7 +23,7 @@ function App() {
   const [activeTasks, setActiveTasks] = useState(0);
   const [dispatchedStores, setDispatchedStores] = useState([]);
   const [selectedStore, setSelectedStore] = useState('ALL');
-  const [sortBy, setSortBy] = useState('PRICE_ASC');
+  const [sortBy, setSortBy] = useState('ARRIVAL');
 
   const activeSearch = useRef(null);
 
@@ -147,7 +147,14 @@ function App() {
             unchanged++;
           }
           if (Array.isArray(incoming)) {
-            deals = incoming;
+            // Store responses are price-sorted snapshots. Keep existing cards in
+            // place as later stores arrive unless the shopper chooses a sort.
+            const byUrl = new Map(incoming.map(item => [item.url, item]));
+            const seen = new Set(deals.map(item => item.url));
+            deals = [
+              ...deals.map(item => byUrl.get(item.url)).filter(Boolean),
+              ...incoming.filter(item => !seen.has(item.url))
+            ];
             setProducts(deals);
           }
           setActiveTasks(total - completed);
@@ -353,6 +360,7 @@ function App() {
                   {availableStores.map(store => <option key={store} value={store}>{store === 'ALL' ? 'All stores' : store}</option>)}
                 </select>
                 <select aria-label="Sort products" value={sortBy} onChange={e => setSortBy(e.target.value)}>
+                  <option value="ARRIVAL">First found</option>
                   <option value="PRICE_ASC">Price low to high</option>
                   <option value="PRICE_DESC">Price high to low</option>
                   <option value="RATING">Top rated</option>

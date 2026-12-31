@@ -37,3 +37,24 @@ test('inventory restored when booking insert fails', async () => {
     await assert.rejects(reserve(model, 'id', 'rooms', 2, async () => { throw Error('write'); }), /write/);
     assert.equal(restored, 2);
 });
+
+const { isPhoneSearch, matchesPhone } = require('../libs/utils/phoneSearch');
+test('phone intent is distinct from accessory and unrelated searches', () => {
+    for (const query of ['Phone', 'mobile phones', '5G smartphone', 'iPhone 15', 'Samsung mobile']) {
+        assert.ok(isPhoneSearch(query), query);
+    }
+    for (const query of ['phone cover', 'iPhone 15 case', 'mobile charger', 'phone holder', 'headphones', 'microphone', 'smart watch']) {
+        assert.ok(!isPhoneSearch(query), query);
+    }
+});
+test('phone results accept handset models and reject unrelated products', () => {
+    for (const title of ['Apple iPhone 15', 'Samsung Galaxy S24 Ultra', 'Google Pixel 8a', 'Samsung Galaxy S24 5000 mAh battery Gorilla Glass', 'Redmi Note 13', 'Nokia 105 feature phone', 'Moto G85 5G with charger', 'OnePlus Nord CE 4']) {
+        assert.ok(matchesPhone('phone', title), title);
+    }
+    for (const title of ['Apple iPhone 15 case', 'Back Cover for Samsung Galaxy A54', 'Phone stand', 'Mobile charger', 'Mobile Power Bank', 'Phone screen protector', 'Wireless headphones', 'Galaxy Watch', 'Samsung Galaxy Tab 5G tablet', 'Running shoes', 'Wallet compatible with iPhone 15', 'Laptop']) {
+        assert.ok(!matchesPhone('phone', title), title);
+    }
+    assert.ok(matchesPhone('iPhone 15', 'Apple iPhone 15 Pro'));
+    assert.ok(!matchesPhone('iPhone 15', 'Apple iPhone 14 Pro'));
+    assert.ok(!matchesPhone('Samsung mobile', 'Apple iPhone 15'));
+});

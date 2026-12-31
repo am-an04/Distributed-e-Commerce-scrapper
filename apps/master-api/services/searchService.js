@@ -1,3 +1,4 @@
+const { isPhoneSearch } = require('../../../libs/utils/phoneSearch');
 const { enqueue } = require('../../../libs/redis/searchQueue');
 const crypto = require('crypto');
 const { getRedisClient } = require('../../../libs/redis/client');
@@ -20,7 +21,7 @@ const initiateSearch = async (productName) => {
     const words = productName.toLowerCase().split(/[^a-z0-9-]+/);
     const matches = k => words.some(word => word === k || word === k + 's' || word.startsWith(k + '-') || word.endsWith('-' + k));
 
-    const isElectronics = ELECTRONICS_KEYWORDS.some(matches);
+    const isElectronics = isPhoneSearch(productName) || ELECTRONICS_KEYWORDS.some(matches);
     const isFashion = FASHION_KEYWORDS.some(matches);
     const isSports = SPORTS_KEYWORDS.some(matches);
     const isBeauty = BEAUTY_KEYWORDS.some(matches);

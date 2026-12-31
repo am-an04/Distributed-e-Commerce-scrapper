@@ -57,7 +57,7 @@ async function recycleBrowserIfNecessary() {
     }
 }
 
-async function runScraper(url, storeName, config) {
+async function runScraper(url, storeName, config, candidateLimit = 8) {
     let context = null;
     let page = null;
 
@@ -81,7 +81,7 @@ async function runScraper(url, storeName, config) {
 
         page = await context.newPage();
         const { container, title, price, originalPrice, rating, image } = config;
-        const serializableConfig = { container, title, price, originalPrice, rating, image };
+        const serializableConfig = { candidateLimit, container, title, price, originalPrice, rating, image };
         // Wait for product data, not analytics, ads or other deferred scripts.
         const budget = ['flipkart', 'croma'].includes(storeName) ? 27000 : 12000;
         const started = Date.now();
@@ -140,7 +140,7 @@ async function runScraper(url, storeName, config) {
                     const imageSelectors = toArray(cfg.image);
 
                     containerElements.forEach((el, index) => {
-                        if (index >= 8) return; // Limit to top 8 deals per store
+                        if (index >= cfg.candidateLimit) return;
 
                         // Title
                         let titleText = "";
@@ -255,7 +255,7 @@ async function runScraper(url, storeName, config) {
                         const items = Array.isArray(json) ? json : (json['@graph'] || [json]);
 
                         items.forEach(item => {
-                            if (products.length >= 8) return;
+                            if (products.length >= cfg.candidateLimit) return;
 
                             if (item && item['@type'] === 'Product') {
                                 const title = item.name || item.title || "";
