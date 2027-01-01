@@ -1,5 +1,10 @@
-# Intel Engine - Distributed V2.0 🚀
-### High-Performance Distributed E-Commerce Scraper & Services Aggregator
+# Multi-Platform Product Search Engine
+
+[Open IntelEngine](https://distributed-e-commerce-scrapper.vercel.app/) · [Local setup](#local-setup) · [Search and checks](#search-and-checks)
+
+Search for a product such as **wireless headphones** and compare prices as stores respond. No account is needed to search. A slow or unavailable store can leave a partial result set.
+
+## How search works
 
 The shopping dashboard compares prices from 15 configured stores. Express sends one task per selected store to Redis. Playwright workers save products in MongoDB, and the dashboard shows progress as each store finishes. Searches are public. Sign in to use the cart, wishlist, alerts, bookings and review submission.
 
@@ -7,23 +12,23 @@ Restaurant and hotel searches use records in MongoDB. An empty database has no v
 
 ---
 
-## 📸 Screenshots & UI Showcase
+## Screenshots
 
-### 1. Multi-Store Shopping Scraper
+### 1. Product search
 Search and compare live deals across Amazon, Flipkart, Myntra, Ajio, Tata CLIQ, Snapdeal, Meesho, Puma, Nike, and more with instant sorting and lowest price detection.
 
 ![Multi-Store Shopping Scraper](docs/images/shopping-scraper.png)
 
 ---
 
-### 2. Nearby Restaurants & Instant Table Reservations
+### 2. Nearby Restaurants & Table Reservations
 Discover nearby dining, fine dining, and fast food spots with live GPS location detection, stored distances, ratings, and instant table booking.
 
 ![Nearby Restaurants & Table Reservations](docs/images/nearby-restaurants.png)
 
 ---
 
-### 3. Hotel Stays & Real-Time Room Availability
+### 3. Hotel Stays & Room Availability
 Browse luxury resorts, beachside hotels, and boutique stays. Filter by amenities (Beachfront, Swimming Pool, Spa, Free WiFi, Rooftop Bar) and check instant room availability.
 
 ![Hotel Stays & Rooms](docs/images/hotel-stays.png)
@@ -37,7 +42,7 @@ Share user experience, report bugs/faults, submit feature suggestions, and upvot
 
 ---
 
-## 🔥 Key Features
+## Features
 
 - **Multi-Store Aggregation**: Distributed scraping workers aggregate e-commerce products in parallel.
 - **GPS Location Detection**: Suggest a city from browser geolocation.
@@ -48,7 +53,7 @@ Share user experience, report bugs/faults, submit feature suggestions, and upvot
 
 ---
 
-## 🛠️ Tech Stack
+## Technology
 
 - **Frontend**: React, Vite, TailwindCSS / Custom Glassmorphic Styling, Lucide Icons
 - **Backend API**: Node.js, Express.js, JWT Authentication
